@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Llamar Familia</string>
+    <string name="volume_service_label">Llamar Familia: abrir con botón de volumen</string>
+    <string name="volume_service_description">Abre Llamar Familia al mantener presionado el botón de subir volumen. No lee ni modifica nada de la pantalla.</string>
 </resources>

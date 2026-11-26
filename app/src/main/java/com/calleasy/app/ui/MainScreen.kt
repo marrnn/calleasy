@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,7 @@ private const val ADMIN_HOLD_MS = 3_000L
 @Composable
 fun MainScreen(
     contacts: List<FamilyContact>,
+    perPage: Int,
     onCall: (FamilyContact) -> Unit,
     onOpenAdmin: () -> Unit,
 ) {
@@ -65,14 +68,49 @@ fun MainScreen(
             .fillMaxSize()
             .background(Palette.Background)
             .safeDrawingPadding()
-            .padding(12.dp),
+            .padding(10.dp),
     ) {
         Header(onLongHold = onOpenAdmin)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
         if (contacts.isEmpty()) {
             EmptyState(onOpenAdmin)
         } else {
-            ContactGrid(contacts, onCall)
+            val pages = contacts.chunked(perPage.coerceAtLeast(1))
+            val pagerState = rememberPagerState(pageCount = { pages.size })
+            if (pages.size > 1) {
+                PageDots(count = pages.size, current = pagerState.currentPage)
+                Spacer(Modifier.height(6.dp))
+            }
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                pageSpacing = 12.dp,
+            ) { page ->
+                Column(Modifier.fillMaxSize()) {
+                    ContactGrid(pages[page], onCall)
+                }
+            }
+        }
+    }
+}
+
+/** Puntos grandes que indican en qué pantalla se está; el punto activo es verde y alargado. */
+@Composable
+private fun PageDots(count: Int, current: Int) {
+    Row(
+        Modifier.fillMaxWidth().semantics { contentDescription = "Pantalla ${current + 1} de $count. Desliza para ver más." },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { i ->
+            val active = i == current
+            Box(
+                Modifier
+                    .padding(horizontal = 5.dp)
+                    .height(16.dp)
+                    .width(if (active) 40.dp else 16.dp)
+                    .background(if (active) Palette.Green else Palette.OnDark.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
+            )
         }
     }
 }
@@ -95,25 +133,21 @@ private fun Header(onLongHold: () -> Unit) {
                     }
                 }
             }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "¿A QUIÉN DESEAS LLAMAR?",
             color = Palette.OnDark,
-            fontSize = 30.sp,
-            lineHeight = 36.sp,
+            fontSize = 26.sp,
+            lineHeight = 30.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-/**
- * Distribución adaptable:
- * 1 → pantalla completa · 2 → dos filas · 3 → uno arriba y dos abajo · 4 → cuadrícula 2×2.
- * Con más contactos (versiones futuras) sigue en filas de dos.
- */
+
 internal fun layoutRows(count: Int): List<List<Int>> = when {
     count <= 0 -> emptyList()
     count <= 2 -> (0 until count).map { listOf(it) }
@@ -173,18 +207,18 @@ private fun ContactCard(
         Column(Modifier.fillMaxSize()) {
             // Foto + nombre
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().padding(12.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val nameHeight: Dp = if (wide) 72.dp else 64.dp
-                val photoSize = min(maxWidth * 0.9f, maxHeight - nameHeight - 8.dp)
+                val photoSize = min(maxWidth * 0.98f, maxHeight - nameHeight - 4.dp)
                     .coerceAtLeast(48.dp)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     ContactPhoto(contact.photoUri, size = photoSize, borderWidth = if (wide) 8.dp else 5.dp)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     BasicText(
                         text = name,
                         maxLines = 2,
@@ -205,7 +239,7 @@ private fun ContactCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(if (wide) 88.dp else 68.dp)
+                    .height(if (wide) 76.dp else 60.dp)
                     .background(if (pressed) Palette.GreenPressed else Palette.Green),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +262,7 @@ private fun ContactCard(
     }
 }
 
-/** Solo se ve antes de la primera configuración (no hay nada que el usuario final pueda romper). */
+/** Solo se ve antes de la primera configuració. */
 @Composable
 private fun ColumnScope.EmptyState(onOpenAdmin: () -> Unit) {
     Column(

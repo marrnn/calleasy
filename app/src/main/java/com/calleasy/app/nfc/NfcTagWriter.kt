@@ -8,7 +8,7 @@ import android.nfc.tech.NdefFormatable
 
 object NfcTagWriter {
 
-    /** Tipo MIME propio: el sistema abre directamente esta app, sin selector. */
+    /** Debe coincidir con el intent-filter NDEF_DISCOVERED del manifest. */
     const val MIME_TYPE = "application/vnd.abuelito.llamada"
 
     sealed interface Result {

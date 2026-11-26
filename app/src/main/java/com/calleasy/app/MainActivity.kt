@@ -14,6 +14,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
@@ -26,14 +27,12 @@ import com.calleasy.app.ui.MainScreen
 import com.calleasy.app.ui.MainScreenTheme
 import java.util.Locale
 
-/**
- * Pantalla del adulto mayor. Se abre al acercar el sticker NFC (NDEF_DISCOVERED con
- * MIME application/vnd.abuelito.llamada), incluso sobre la pantalla de bloqueo.
- */
+
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var repository: ContactRepository
     private val contacts = mutableStateOf<List<FamilyContact>>(emptyList())
+    private val perPage = mutableIntStateOf(4)
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -47,13 +46,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         hideSystemBars()
 
         repository = ContactRepository(this)
-        contacts.value = repository.load()
+        reloadContacts()
         tts = TextToSpeech(this, this)
 
         setContent {
             MainScreenTheme {
                 MainScreen(
                     contacts = contacts.value,
+                    perPage = perPage.intValue,
                     onCall = ::placeCall,
                     onOpenAdmin = ::openAdmin,
                 )
@@ -70,8 +70,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
-        contacts.value = repository.load()
+        reloadContacts()
         hideSystemBars()
+    }
+
+    /** Carga los contactos ya ordenados (fijados primero, el resto alfabético) y el ajuste de paginado. */
+    private fun reloadContacts() {
+        contacts.value = ContactRepository.orderedForDisplay(repository.load(), repository.pinnedCount)
+        perPage.intValue = repository.perPage
     }
 
     override fun onDestroy() {
@@ -81,7 +87,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
-    // ---------- Pantalla de bloqueo / pantalla completa ----------
 
     private fun showOverLockScreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -99,7 +104,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun hideSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        // Solo se oculta la barra de estado: la barra de navegación (botón de inicio) queda visible
+        // y reservada debajo del contenido, para que salir de la app nunca toque una tarjeta.
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        controller.show(WindowInsetsCompat.Type.navigationBars())
     }
 
     /** Quita el bloqueo (sin PIN) y luego ejecuta [then]. Si no se puede, ejecuta igualmente. */
@@ -115,7 +123,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         })
     }
 
-    // ---------- Acciones ----------
+   
 
     private fun placeCall(contact: FamilyContact) {
         val now = SystemClock.elapsedRealtime()
@@ -132,9 +140,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val secureLock = getSystemService<KeyguardManager>()?.isKeyguardSecure == true
 
         if (hasPermission && telecom != null) {
-            // placeCall entrega la llamada directo al sistema telefónico (equivale a
-            // ACTION_CALL) sin pasar por el selector de apps: apps como Zoom o WhatsApp
-            // registran ACTION_CALL y harían aparecer "Completar la acción utilizando".
+           
             val call = {
                 try {
                     telecom.placeCall(uri, Bundle())
@@ -142,8 +148,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     startDialer(uri, telecom)
                 }
             }
-            // Con PIN/patrón no pedimos desbloquear: la pantalla de llamada se muestra
-            // sobre el bloqueo. Sin PIN, se quita el bloqueo para que al colgar quede normal.
+            
             if (secureLock) call() else dismissKeyguardThen(call)
         } else {
             // Respaldo si el administrador aún no concedió el permiso de llamada.
@@ -151,7 +156,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    /** Abre el marcador predeterminado (sin selector) con el número escrito. */
+    
     private fun startDialer(uri: Uri, telecom: TelecomManager?) {
         val intent = Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         telecom?.defaultDialerPackage?.let { intent.setPackage(it) }
@@ -166,7 +171,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    // ---------- Voz ----------
+    // Voz
 
     override fun onInit(status: Int) {
         val engine = tts ?: return

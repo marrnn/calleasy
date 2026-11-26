@@ -55,14 +55,37 @@ class ContactRepository(context: Context) {
         prefs.edit().putString(KEY_CONTACTS, array.toString()).apply()
     }
 
+    /** Cuántos contactos (los primeros del orden manual) quedan fijados; el resto va alfabético. */
+    var pinnedCount: Int
+        get() = prefs.getInt(KEY_PINNED, DEFAULT_PINNED).coerceIn(0, MAX_CONTACTS)
+        set(value) = prefs.edit().putInt(KEY_PINNED, value.coerceIn(0, MAX_CONTACTS)).apply()
+
+    /** Contactos por pantalla: 2 o 4. */
+    var perPage: Int
+        get() = prefs.getInt(KEY_PER_PAGE, DEFAULT_PER_PAGE).let { if (it == 2) 2 else 4 }
+        set(value) = prefs.edit().putInt(KEY_PER_PAGE, if (value == 2) 2 else 4).apply()
+
     companion object {
         private const val PREFS_NAME = "calleasy"
         private const val KEY_CONTACTS = "contacts"
+        private const val KEY_PINNED = "pinnedCount"
+        private const val KEY_PER_PAGE = "perPage"
+        private const val DEFAULT_PINNED = 8
+        private const val DEFAULT_PER_PAGE = 4
+
+        /** Límite de contactos; la pantalla principal los reparte en páginas deslizables. */
+        const val MAX_CONTACTS = 40
 
         /**
-         * Límite del MVP. Para escalar basta con subir este valor:
-         * la cuadrícula de la pantalla principal se adapta a cualquier cantidad.
+         * Orden de visualización: los primeros [pinnedCount] en el orden manual
+         * y el resto en orden alfabético.
          */
-        const val MAX_CONTACTS = 4
+        fun orderedForDisplay(contacts: List<FamilyContact>, pinnedCount: Int): List<FamilyContact> {
+            val n = pinnedCount.coerceIn(0, contacts.size)
+            val rest = contacts.drop(n).sortedWith(
+                compareBy(java.text.Collator.getInstance(java.util.Locale("es"))) { it.name }
+            )
+            return contacts.take(n) + rest
+        }
     }
 }

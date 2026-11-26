@@ -55,7 +55,20 @@ data class AdminState(
     val nfcAvailable: Boolean = false,
     val nfcEnabled: Boolean = false,
     val nfcStatus: NfcWriteStatus = NfcWriteStatus.Idle,
+    val pinnedCount: Int = 8,
+    val perPage: Int = 4,
+    val volumeServiceEnabled: Boolean = false,
 )
+
+@Composable
+private fun Stepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = onMinus) { Text("−") }
+        Text("$value", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
+        OutlinedButton(onClick = onPlus) { Text("+") }
+    }
+}
 
 @Composable
 fun AdminScreen(
@@ -71,6 +84,9 @@ fun AdminScreen(
     onOpenNfcSettings: () -> Unit,
     onStartNfcWrite: () -> Unit,
     onDismissNfcWrite: () -> Unit,
+    onPinnedCountChange: (Int) -> Unit,
+    onPerPageChange: (Int) -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onDone: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<FamilyContact?>(null) }
@@ -110,9 +126,23 @@ fun AdminScreen(
                     badText = if (!state.nfcAvailable) "Este teléfono no tiene NFC" else "NFC desactivado",
                     action = if (state.nfcAvailable && !state.nfcEnabled) "Activar" to onOpenNfcSettings else null,
                 )
+                StatusRow(
+                    ok = state.volumeServiceEnabled,
+                    okText = "Botón de volumen activado (mantén subir volumen)",
+                    badText = "Botón de volumen desactivado",
+                    action = if (!state.volumeServiceEnabled) "Activar" to onOpenAccessibilitySettings else null,
+                )
+                if (!state.volumeServiceEnabled) {
+                    Text(
+                        "En Accesibilidad busca \"Llamar Familia\" y actívalo. Después, mantener presionado " +
+                            "subir volumen (1.5 s) abre la app, incluso con el teléfono bloqueado.",
+                        fontSize = 13.sp,
+                        color = Color(0xFF5F6B76),
+                    )
+                }
                 Text(
-                    "Para que la app aparezca sobre la pantalla de bloqueo, el teléfono no debe tener PIN, " +
-                        "patrón ni huella. La pantalla debe estar encendida para leer el sticker.",
+                    "La app se muestra sobre la pantalla de bloqueo, pero para llamar con patrón, PIN o huella " +
+                        "activos Android puede pedir desbloquear primero.",
                     fontSize = 13.sp,
                     color = Color(0xFF5F6B76),
                 )
@@ -123,9 +153,28 @@ fun AdminScreen(
                 if (state.contacts.isEmpty()) {
                     Text("Agrega entre 1 y ${ContactRepository.MAX_CONTACTS} familiares.")
                 }
+                Stepper(
+                    label = "Fijados (orden manual)",
+                    value = state.pinnedCount,
+                    onMinus = { onPinnedCountChange(state.pinnedCount - 1) },
+                    onPlus = { onPinnedCountChange(state.pinnedCount + 1) },
+                )
+                Stepper(
+                    label = "Contactos por pantalla (2 o 4)",
+                    value = state.perPage,
+                    onMinus = { onPerPageChange(2) },
+                    onPlus = { onPerPageChange(4) },
+                )
+                Text(
+                    "Los primeros ${state.pinnedCount} van en el orden de abajo (▲▼); " +
+                        "los demás salen en orden alfabético.",
+                    fontSize = 13.sp,
+                    color = Color(0xFF5F6B76),
+                )
                 state.contacts.forEachIndexed { index, contact ->
                     ContactRow(
                         contact = contact,
+                        pinned = index < state.pinnedCount,
                         isFirst = index == 0,
                         isLast = index == state.contacts.lastIndex,
                         onEdit = { editing = contact },
@@ -232,6 +281,7 @@ private fun StatusRow(ok: Boolean, okText: String, badText: String, action: Pair
 @Composable
 private fun ContactRow(
     contact: FamilyContact,
+    pinned: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
     onEdit: () -> Unit,
@@ -252,6 +302,11 @@ private fun ContactRow(
             Column(Modifier.weight(1f)) {
                 Text(contact.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(contact.phone, color = Color(0xFF5F6B76))
+                Text(
+                    if (pinned) "Fijado (orden manual)" else "Alfabético",
+                    fontSize = 12.sp,
+                    color = if (pinned) Palette.Green else Color(0xFF5F6B76),
+                )
             }
             Column {
                 TextButton(onClick = onMoveUp, enabled = !isFirst) { Text("▲") }

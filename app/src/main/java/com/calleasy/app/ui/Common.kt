@@ -58,7 +58,7 @@ fun MainScreenTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Foto circular con borde verde; si no hay foto muestra una silueta. */
+/** Foto circular con borde verde; si no hay foto muestra una silueta */
 @Composable
 fun ContactPhoto(photoUri: String?, size: Dp, modifier: Modifier = Modifier, borderWidth: Dp = 6.dp) {
     val shape = CircleShape

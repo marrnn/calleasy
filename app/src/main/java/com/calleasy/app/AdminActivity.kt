@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import com.calleasy.app.data.ContactRepository
 import com.calleasy.app.data.FamilyContact
 import com.calleasy.app.nfc.NfcTagWriter
+import com.calleasy.app.service.VolumeLaunchService
 import com.calleasy.app.ui.AdminScreen
 import com.calleasy.app.ui.AdminState
 import com.calleasy.app.ui.CallEasyTheme
@@ -48,8 +49,6 @@ class AdminActivity : ComponentActivity() {
     /** Contacto al que se le cambiará la foto tras elegirla en la galería. */
     private var photoTargetId: String? = null
 
-    // ---------- Lanzadores de resultados ----------
-
     private val requestCallPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshStatus() }
 
@@ -69,7 +68,7 @@ class AdminActivity : ComponentActivity() {
         if (uri != null && targetId != null) setGalleryPhoto(targetId, uri)
     }
 
-    // ---------- Ciclo de vida ----------
+    // Ciclo de vida 
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -99,6 +98,17 @@ class AdminActivity : ComponentActivity() {
                     onOpenNfcSettings = ::openNfcSettings,
                     onStartNfcWrite = { setNfcStatus(NfcWriteStatus.Waiting) },
                     onDismissNfcWrite = { setNfcStatus(NfcWriteStatus.Idle) },
+                    onPinnedCountChange = { n ->
+                        repository.pinnedCount = n
+                        state.value = state.value.copy(pinnedCount = repository.pinnedCount)
+                    },
+                    onPerPageChange = { n ->
+                        repository.perPage = n
+                        state.value = state.value.copy(perPage = repository.perPage)
+                    },
+                    onOpenAccessibilitySettings = {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
                     onDone = ::finish,
                 )
             }
@@ -135,7 +145,7 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
-    // ---------- NFC ----------
+    // NFC 
 
     /**
      * Mientras el panel está abierto, todos los tags llegan aquí (y no abren la pantalla principal).
@@ -165,10 +175,13 @@ class AdminActivity : ComponentActivity() {
             callPermissionGranted = hasPermission(Manifest.permission.CALL_PHONE),
             nfcAvailable = nfcAdapter != null,
             nfcEnabled = nfcAdapter?.isEnabled == true,
+            pinnedCount = repository.pinnedCount,
+            perPage = repository.perPage,
+            volumeServiceEnabled = VolumeLaunchService.isEnabled(this),
         )
     }
 
-    // ---------- Contactos ----------
+    // Contactos
 
     private fun saveContacts(list: List<FamilyContact>) {
         repository.save(list)
@@ -263,7 +276,7 @@ class AdminActivity : ComponentActivity() {
             }
     }.getOrNull()
 
-    // ---------- Fotos ----------
+    // Para las fotos
 
     private fun pickPhotoFor(id: String) {
         photoTargetId = id
@@ -303,7 +316,7 @@ class AdminActivity : ComponentActivity() {
 
     private fun photosDir(): File = File(filesDir, "photos").apply { mkdirs() }
 
-    // ---------- Utilidades ----------
+    // Utilidades 
 
     private fun hasPermission(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED

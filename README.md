@@ -13,7 +13,7 @@ familiares. Un toque sobre la foto inicia la llamada.
 
 Requisitos: JDK 17+, Android SDK 36. minSdk 26 (Android 8.0).
 
-## Puesta en marcha (lo hace el familiar)
+## Puesta en marcha
 
 1. Instalar la app y abrirla. Con la lista vacía aparece el botón **CONFIGURAR**.
 2. Conceder el permiso de **llamadas** (necesario para llamar sin pasar por el marcador).
